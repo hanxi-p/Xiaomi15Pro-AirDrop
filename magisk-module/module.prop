@@ -1,6 +1,6 @@
 id=xiaomi15-airdrop
 name=小米 15 Pro 原生隔空投送 (AirDrop)
-version=v2.0.0
-versionCode=200
+version=v2.1.0
+versionCode=210
 author=HXP (基于 Th0rgal / DarkXonline qualcomm-airdrop 深度定制)
 description=面向 Xiaomi 15 Pro (haotian, OS4.0.100.1, k6.6.118) 的一键刷入原生隔空投送模块：默认 5 GHz Ch 149 / 80 MHz（关即恢复 Wi-Fi）、BLE-5 持续唤醒双向秒连、HyperOS 超级岛单 APK 融合、纯内存加载与一键还原原版驱动。
