@@ -993,6 +993,9 @@ object AirDropIsland {
     fun showAsk(context: Context, incoming: Incoming) {
         hideReady(context)
         ensureChannels(context)
+        if (receiveStage == Stage.DONE) {
+            runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_RECEIVE) }
+        }
         val islandOn = isIslandEnabled(context)
         val useFocus = islandOn && canShowFocus(context)
         val who = senderLabel(incoming.sender, incoming.device)
@@ -1024,7 +1027,7 @@ object AirDropIsland {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(false)
             .setTimeoutAfter(120_000)
             .setContentIntent(openAppIntent(context))
             .addAction(Notification.Action.Builder(declineIcon, "×", buttons[0].intent).build())
@@ -1052,10 +1055,13 @@ object AirDropIsland {
         val text = detail.takeIf { it.isNotBlank() && it != "0 B" } ?: "准备接收…"
         val sig = "$who|$pct|$text"
         val now = System.currentTimeMillis()
-        val isInitial = receiveStage != Stage.TRANSFER
+        val prevStage = receiveStage
+        val isInitial = prevStage != Stage.TRANSFER
         if (!isInitial) {
             if (sig == lastRxSig) return
             if (pct in 1..99 && now - lastRxPostAt < THROTTLE_MS) return
+        } else if (prevStage == Stage.DONE) {
+            runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_RECEIVE) }
         }
         lastRxSig = sig
         lastRxPostAt = now
@@ -1078,7 +1084,7 @@ object AirDropIsland {
             .setContentTitle(rxTitle)
             .setContentText(text)
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!isInitial)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setTimeoutAfter(120_000)
@@ -1135,6 +1141,8 @@ object AirDropIsland {
         }
         lastRxSig = ""
         lastRxPostAt = 0L
+        val prevStage = receiveStage
+        val shouldFloat = prevStage == Stage.NONE
         receiveStage = Stage.DONE
         lastReceiveUpdate = System.currentTimeMillis()
         val rv = buildDoneRemoteViews(context, title, text, ok)
@@ -1147,7 +1155,7 @@ object AirDropIsland {
             .setContentText(text)
             .setOngoing(false)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!shouldFloat)
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(contentIntent)
@@ -1159,9 +1167,9 @@ object AirDropIsland {
             title = title, content = text,
             ring = if (ok) 100 else null, islandLabel = if (ok) null else "失败",
             accent = if (ok) COLOR_GREEN else COLOR_RED,
-            firstFloat = false, enableFloat = false,
+            firstFloat = shouldFloat, enableFloat = shouldFloat,
         ) else ""
-        post(context, NOTIF_RECEIVE, finishNative(b, context, useFocus, json, emptyList(), null, rv, lightRv, darkRv, noFloat = true))
+        post(context, NOTIF_RECEIVE, finishNative(b, context, useFocus, json, emptyList(), null, rv, lightRv, darkRv, noFloat = !shouldFloat))
     }
 
     fun hideReceive(context: Context) {

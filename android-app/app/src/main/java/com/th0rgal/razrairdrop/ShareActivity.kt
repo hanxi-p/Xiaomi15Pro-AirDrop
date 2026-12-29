@@ -155,7 +155,7 @@ class ShareActivity : ComponentActivity() {
             AirDropBleWake.pulseShareWake(this)
             AirDropBleScanner.start(this)
             AirDropController.readCachedState(Long.MAX_VALUE)?.let { state ->
-                AirDropBleWake.setDiscoverableActive(this, state.discoverable)
+                AirDropWakeService.sync(this, state.discoverable)
             }
         }
 
@@ -208,7 +208,7 @@ class ShareActivity : ComponentActivity() {
         super.onDestroy()
         AirDropBleScanner.stop()
         AirDropController.readCachedState(Long.MAX_VALUE)?.let { state ->
-            AirDropBleWake.setDiscoverableActive(this, state.discoverable)
+            AirDropWakeService.sync(this, state.discoverable)
         }
         if (!transferHandedOff) {
             AirDropBleWake.setShareActive(this, false)
@@ -402,7 +402,7 @@ private fun ShareSheetScreen(
         scanning = true
         scanError = null
         val state = AirDropController.ensureRadio()
-        AirDropBleWake.setDiscoverableActive(context, state.discoverable)
+        AirDropWakeService.sync(context, state.discoverable)
         if (!state.moduleInstalled || !state.rootAvailable) {
             scanError = state.lastError.ifBlank { "隔空投送后台不可用" }
             scanning = false

@@ -24,7 +24,8 @@ object AirDropBleWake {
     private const val TAG = "AirDropBleWake"
     private const val APPLE_COMPANY_ID = 0x004C
     private const val SHARE_REFRESH_MS = 3_000L
-    private const val DISCOVERABLE_REFRESH_MS = 15_000L
+    private const val DISCOVERABLE_REFRESH_MS = 8_000L
+    private const val RETRY_AFTER_FAILURE_MS = 2_000L
     private val rng = SecureRandom()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var refreshAppContext: Context? = null
@@ -187,11 +188,7 @@ object AirDropBleWake {
         } else {
             AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY
         }
-        val txPowerLevel = if (lowPower) {
-            AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM
-        } else {
-            AdvertiseSettings.ADVERTISE_TX_POWER_HIGH
-        }
+        val txPowerLevel = AdvertiseSettings.ADVERTISE_TX_POWER_HIGH
 
         val settings = AdvertiseSettings.Builder()
             .setAdvertiseMode(advertiseMode)
@@ -219,6 +216,10 @@ object AirDropBleWake {
                         advertiser = null
                         activeCallback = null
                         activeLowPower = null
+                    }
+                    if (shareActive || discoverableActive) {
+                        mainHandler.removeCallbacks(refreshRunnable)
+                        mainHandler.postDelayed(refreshRunnable, RETRY_AFTER_FAILURE_MS)
                     }
                 }
             }

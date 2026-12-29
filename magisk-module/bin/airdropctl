@@ -963,6 +963,14 @@ start_receiver() {
   fi
 }
 
+ensure_app_bg_exempt() {
+  [ -f "$RUN_DIR/.bg_exempt_done" ] && return 0
+  dumpsys deviceidle whitelist +com.th0rgal.razrairdrop >/dev/null 2>&1 || true
+  cmd appops set com.th0rgal.razrairdrop RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1 || true
+  cmd appops set com.th0rgal.razrairdrop START_FOREGROUND allow >/dev/null 2>&1 || true
+  touch "$RUN_DIR/.bg_exempt_done" 2>/dev/null || true
+}
+
 cmd_start() {
   target_mode="${1:-$PREFERRED_MODE}"
   [ "$target_mode" = "off" ] && target_mode="ask"
@@ -985,6 +993,7 @@ cmd_start() {
       return 1
       ;;
   esac
+  ensure_app_bg_exempt
   write_state
   notify_app_state
 }

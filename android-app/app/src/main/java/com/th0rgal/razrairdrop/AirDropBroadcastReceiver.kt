@@ -474,7 +474,7 @@ class AirDropBroadcastReceiver : BroadcastReceiver() {
     }
 
     private fun onState(context: Context, state: AirDropState) {
-        AirDropBleWake.setDiscoverableActive(context, state.discoverable)
+        AirDropWakeService.sync(context, state.discoverable)
         when (AirDropIsland.receiveStage) {
             // Request withdrawn / timed out / answered elsewhere -> drop the prompt.
             AirDropIsland.Stage.ASK -> if (state.pendingRequest.isBlank() && AirDropIsland.receiveIdleMs() > 3_000) {

@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
     ) { results ->
         if (results[Manifest.permission.BLUETOOTH_ADVERTISE] == true) {
             AirDropController.readCachedState()?.let { state ->
-                AirDropBleWake.setDiscoverableActive(applicationContext, state.discoverable)
+                AirDropWakeService.sync(applicationContext, state.discoverable)
             }
         }
     }
@@ -239,7 +239,7 @@ private fun AirDropHomeScreen(
         state = s
         if (s.mode == ReceiveMode.ASK) askBeforeReceive = true
         else if (s.mode == ReceiveMode.AUTO) askBeforeReceive = false
-        AirDropBleWake.setDiscoverableActive(context, s.discoverable)
+        AirDropWakeService.sync(context, s.discoverable)
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -257,7 +257,7 @@ private fun AirDropHomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        initialCached?.let { AirDropBleWake.setDiscoverableActive(context, it.discoverable) }
+        initialCached?.let { AirDropWakeService.sync(context, it.discoverable) }
         val fresh = AirDropController.recheckRoot()
         applyState(fresh)
         if (fresh.rootAvailable && fresh.moduleInstalled && fresh.driverLoaded && !fresh.discoverable && !busy) {
