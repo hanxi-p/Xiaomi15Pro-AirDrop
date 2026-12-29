@@ -59,6 +59,13 @@ if [ -f "$MODDIR/xiaomi15-airdrop.apk" ] && [ ! -f "$CFG_DIR/.apk_installed" ]; 
   esac
 fi
 
+# 1c. Auto-enable embedded Super Island LSPosed hook when Vector CLI is present
+if [ -x /data/adb/modules/zygisk_vector/cli ]; then
+  /data/adb/modules/zygisk_vector/cli modules enable com.th0rgal.razrairdrop >/dev/null 2>&1 || true
+  /data/adb/modules/zygisk_vector/cli scope set com.th0rgal.razrairdrop com.android.systemui/0 >/dev/null 2>&1 || true
+  log "Vector CLI: auto-enabled com.th0rgal.razrairdrop (scope: com.android.systemui/0)"
+fi
+
 # 2. Supervisor daemon (airdropd) is started strictly on-demand by airdropctl
 #    whenever AirDrop starts or sends, and exits when AirDrop is Off so zero
 #    background shell loops or wakeups run while idle.

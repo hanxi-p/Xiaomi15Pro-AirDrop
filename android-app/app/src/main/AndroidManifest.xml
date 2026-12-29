@@ -8,7 +8,12 @@
     <uses-permission android:name="com.th0rgal.razrairdrop.permission.CONTROL" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
@@ -19,6 +24,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.RazrAirDrop">
+
+        <!-- Embedded LSPosed module: whitelists only this app for HyperOS 4 custom Super Island views -->
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription" android:value="为小米 15 Pro 隔空投送放行原生超级岛自定义展开视图 (miui.focus.rv)" />
+        <meta-data android:name="xposedminversion" android:value="82" />
+        <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />
 
         <!-- Motorola Razr 60 Ultra full-bleed cover screen support -->
         <meta-data android:name="moto_cli_fullscreen_mode" android:value="true" />

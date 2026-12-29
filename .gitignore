@@ -13,3 +13,5 @@ android-app/app/build/
 android-app/local.properties
 build-out/
 work/
+magisk-module/*.apk
+android-app/.kotlin/

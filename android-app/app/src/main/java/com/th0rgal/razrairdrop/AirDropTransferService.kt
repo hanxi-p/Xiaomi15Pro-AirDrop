@@ -32,7 +32,6 @@ import java.io.File
 class AirDropTransferService : Service() {
 
     companion object {
-        private const val CHANNEL_ID = "airdrop_transfer"
         private const val NOTIF_ID = 8772
 
         private const val EXTRA_PEER_ID = "peer_id"
@@ -65,6 +64,7 @@ class AirDropTransferService : Service() {
                 HistoryStore.markCancelled(appCtx, targetId)
             }
             AirDropIsland.hideSend(appCtx)
+            AirDropBleWake.setShareActive(appCtx, false)
             if (runCtlAsync) {
                 CoroutineScope(Dispatchers.IO).launch {
                     runCatching { AirDropController.cancelSend() }
@@ -167,6 +167,7 @@ class AirDropTransferService : Service() {
         cancelRequested = false
         isRunning = true
         startFg(AirDropIsland.buildSending(this, displayName, what))
+        AirDropBleWake.pulseShareWake(applicationContext)
 
         // History entry for this outgoing transfer (progress is filled in by airdropd broadcasts).
         val historyId = "out-${System.currentTimeMillis()}"
@@ -182,7 +183,7 @@ class AirDropTransferService : Service() {
                 title = sentFiles.firstOrNull()?.name ?: (url ?: "AirDrop"),
                 files = sentFiles,
                 total = sentFiles.sumOf { it.size },
-                detail = "Looking for device…",
+                detail = "正在查找设备…",
             )
         }) { it }
 
@@ -207,7 +208,7 @@ class AirDropTransferService : Service() {
                                     displayName,
                                     File(prep.paths.first()).name,
                                     -1,
-                                    "Sending Live Photo…",
+                                    "正在发送实况照片…",
                                 )
                             }
                             AirDropController.sendFiles(peer, prep.paths)
@@ -218,15 +219,17 @@ class AirDropTransferService : Service() {
                 }
             } finally {
                 // Clean up staging & live-photo temp dirs now that transfer is complete
+                runCatching { AirDropBleWake.setShareActive(applicationContext, false) }
                 runCatching { liveTempDir?.deleteRecursively() }
                 runCatching { stagingDir?.deleteRecursively() }
                 runCatching { AirDropController.releaseRadio() }
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            }
             val wasCancelled = cancelRequested
+            val removeFgs = wasCancelled
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(if (removeFgs) STOP_FOREGROUND_REMOVE else STOP_FOREGROUND_DETACH)
+            }
             if (activeHistoryId == historyId) activeHistoryId = null
             isRunning = false
             if (wasCancelled) {

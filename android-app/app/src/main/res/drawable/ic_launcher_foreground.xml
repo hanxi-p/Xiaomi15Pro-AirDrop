@@ -5,37 +5,31 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer Alabaster Frame (Orb Monolith family) -->
+    <!-- Pure White Circular Base -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M37,32 L71,32 C76,32 80,36 80,41 L80,67 C80,72 76,76 71,76 L37,76 C32,76 28,72 28,67 L28,41 C28,36 32,32 37,32 Z"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FFDCE0E6" />
+        android:pathData="M54,15 A39,39 0 1,0 54,93 A39,39 0 1,0 54,15 Z" />
 
-    <!-- Elevated Dark Monolith Pane -->
-    <path
-        android:fillColor="#FF111318"
-        android:pathData="M37,38 L71,38 C73.2,38 75,39.8 75,42 L75,66 C75,68.2 73.2,70 71,70 L37,70 C34.8,70 33,68.2 33,66 L33,42 C33,39.8 34.8,38 37,38 Z" />
-
-    <!-- Concentric AirDrop Signal Arcs -->
+    <!-- Geometrically Centered Apple-Blue AirDrop Signal Arcs (cy = 54.0) -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M44.5,61 A12,12 0 1,1 63.5,61"
-        android:strokeWidth="2.4"
-        android:strokeColor="#FFF4F4F5"
+        android:pathData="M38.32,72.69 A24.4,24.4 0 1,1 69.68,72.69"
+        android:strokeWidth="4.6"
+        android:strokeColor="#FF007AFF"
         android:strokeLineCap="round" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M48,58.5 A7.5,7.5 0 1,1 60,58.5"
-        android:strokeWidth="2.4"
-        android:strokeColor="#FF86AEE4"
+        android:pathData="M43.46,66.56 A16.4,16.4 0 1,1 64.54,66.56"
+        android:strokeWidth="4.6"
+        android:strokeColor="#FF007AFF"
         android:strokeLineCap="round" />
     <path
-        android:fillColor="#FFF4F4F5"
-        android:pathData="M54,54.5 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" />
-
-    <!-- Orb Green Status Dot -->
+        android:fillColor="#00000000"
+        android:pathData="M48.60,60.43 A8.4,8.4 0 1,1 59.40,60.43"
+        android:strokeWidth="4.6"
+        android:strokeColor="#FF007AFF"
+        android:strokeLineCap="round" />
     <path
-        android:fillColor="#FF10855B"
-        android:pathData="M68,44 m-2.4,0 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0" />
+        android:fillColor="#FF007AFF"
+        android:pathData="M54,54 m-3.3,0 a3.3,3.3 0 1,0 6.6,0 a3.3,3.3 0 1,0 -6.6,0" />
 </vector>

@@ -23,13 +23,14 @@ CFG_DIR="/data/adb/xiaomi15-airdrop"
 PID_FILE="$RUN_DIR/airdropd.pid"
 STATE_FILE="$RUN_DIR/state.json"
 PENDING_FILE="$RUN_DIR/pending.txt"
+TURBO_STATE_FILE="$RUN_DIR/turbo_5ghz.state"
 RX_LOG="$RUN_DIR/receive.log"
 RX_PID_FILE="$RUN_DIR/receive.pid"
 RX_STATUS="$RUN_DIR/rx_status.tsv"
 TX_STATUS="$RUN_DIR/tx_status.tsv"
 PEERS_FILE="${PEERS_FILE:-$RUN_DIR/peers.txt}"
 PEER_NAMES_FILE="$RUN_DIR/peer_names.tsv"
-DISCOVERABLE_TIMEOUT_SECS="${DISCOVERABLE_TIMEOUT_SECS:-600}"
+DISCOVERABLE_TIMEOUT_SECS="${DISCOVERABLE_TIMEOUT_SECS:-0}"
 APP="com.th0rgal.razrairdrop"
 RCV="$APP/.AirDropBroadcastReceiver"
 TAB="$(printf '\t')"
@@ -97,7 +98,7 @@ pct_of() {
 }
 
 bcast() {
-  am broadcast -n "$RCV" -f 0x01000020 "$@" </dev/null >/dev/null 2>&1 || true
+  am broadcast -n "$RCV" -f 0x11000020 "$@" </dev/null >/dev/null 2>&1 || true
 }
 
 broadcast_state_changed() {
@@ -126,19 +127,71 @@ resolve_download_dir() {
   ( . "$CFG_DIR/config.env" 2>/dev/null; printf '%s' "${DOWNLOAD_DIR:-/sdcard/Download/AirDrop}" )
 }
 
+MEDIA_ALBUM_DIR="/sdcard/DCIM/AirDrop"
+
 # ── Peer names (MAC -> human name cache used by the peer list) ────────────────
+eui64_ipv6_to_mac() {
+  _ip6="$(printf '%s' "$1" | sed 's/^\[//; s/\].*$//; s/%.*$//')"
+  case "$_ip6" in
+    fe80:*|FE80:*) ;;
+    *) return 1 ;;
+  esac
+  printf '%s' "$_ip6" | awk -F':' '
+    function hexval(s,   i, c, v, res) {
+      s = tolower(s); res = 0
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        v = index("0123456789abcdef", c) - 1
+        if (v < 0) return -1
+        res = res * 16 + v
+      }
+      return res
+    }
+    {
+      raw = $0
+      n = split(raw, parts, "::")
+      if (n == 2) {
+        nl = (parts[1] == "") ? 0 : split(parts[1], left, ":")
+        nr = (parts[2] == "") ? 0 : split(parts[2], right, ":")
+        idx = 1
+        for (i = 1; i <= nl; i++) g[idx++] = left[i]
+        while (idx <= 8 - nr) g[idx++] = "0"
+        for (i = 1; i <= nr; i++) g[idx++] = right[i]
+      } else {
+        m = split(raw, g, ":")
+        if (m != 8) exit 1
+      }
+      w5 = hexval(g[5]); w6 = hexval(g[6]); w7 = hexval(g[7]); w8 = hexval(g[8])
+      if (w5 < 0 || w6 < 0 || w7 < 0 || w8 < 0) exit 1
+      b0 = int(w5 / 256); b1 = w5 % 256
+      b2 = int(w6 / 256); b3 = w6 % 256
+      b4 = int(w7 / 256); b5 = w7 % 256
+      b6 = int(w8 / 256); b7 = w8 % 256
+      if (b3 != 255 || b4 != 254) exit 1
+      if ((int(b0 / 2) % 2) == 1) b0 -= 2; else b0 += 2
+      printf "%02x:%02x:%02x:%02x:%02x:%02x\n", b0, b1, b2, b5, b6, b7
+    }'
+}
+
 record_peer_name() {
   sender_name="$1"
   [ -z "$sender_name" ] && return 0
   [ "$sender_name" = "Unknown" ] && return 0
   peer_mac=""
-  if [ -f "$PEERS_FILE" ]; then
+  if [ -f "$RX_LOG" ]; then
+    last_ip6="$(grep 'seen by \[fe80::' "$RX_LOG" 2>/dev/null | tail -n 1 | sed -n 's/.*seen by \[\(fe80::[^]%]*\)[^]]*\].*/\1/p')"
+    if [ -n "$last_ip6" ]; then
+      peer_mac="$(eui64_ipv6_to_mac "$last_ip6" 2>/dev/null || true)"
+    fi
+  fi
+  if [ -z "$peer_mac" ] && [ -f "$PEERS_FILE" ]; then
     peer_count="$(grep -c '[0-9a-fA-F]' "$PEERS_FILE" 2>/dev/null | tr -cd '0-9')"
     if [ "${peer_count:-0}" = "1" ]; then
       peer_mac="$(grep -m1 '[0-9a-fA-F]' "$PEERS_FILE" 2>/dev/null | tr -d ' \r\t')"
     fi
   fi
   [ -z "$peer_mac" ] && return 0
+  peer_mac="$(printf '%s' "$peer_mac" | tr 'A-Z' 'a-z')"
   touch "$PEER_NAMES_FILE" 2>/dev/null || true
   tmp_pn="$PEER_NAMES_FILE.tmp.$$"
   grep -v "^${peer_mac}${TAB}" "$PEER_NAMES_FILE" 2>/dev/null > "$tmp_pn" || true
@@ -157,6 +210,76 @@ received_paths() {
       /*) [ -e "$_l" ] && printf '%s\n' "$_l" ;;
     esac
   done
+}
+
+# Return 0 if path is a photo, video, or Live Photo bundle that belongs in Gallery.
+is_media_item() {
+  _mi_base="$(basename "$1")"
+  case "$_mi_base" in
+    *.*) _mi_ext="$(printf '%s' "${_mi_base##*.}" | tr 'A-Z' 'a-z')" ;;
+    *) return 1 ;;
+  esac
+  case "$_mi_ext" in
+    jpg|jpeg|png|webp|heic|heif|gif|bmp|dng|raw|avif|tif|tiff|mp4|mov|m4v|3gp|mkv|webm|pvt|photosasset)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+# Move received media items from the download folder into /sdcard/DCIM/AirDrop
+# so HyperOS Gallery surfaces them directly inside the native "AirDrop" album.
+route_received_media() {
+  _rlist="$1"
+  [ -f "$_rlist" ] || return 0
+  _routed="${_rlist}.routed"
+  : > "$_routed"
+  while IFS= read -r _p; do
+    [ -n "$_p" ] || continue
+    if [ -e "$_p" ] && is_media_item "$_p"; then
+      case "$_p" in
+        "$MEDIA_ALBUM_DIR"/*)
+          printf '%s\n' "$_p" >> "$_routed"
+          continue
+          ;;
+      esac
+      mkdir -p "$MEDIA_ALBUM_DIR" 2>/dev/null || true
+      _base="$(basename "$_p")"
+      _dst="$MEDIA_ALBUM_DIR/$_base"
+      if [ -e "$_dst" ]; then
+        case "$_base" in
+          *.*)
+            _stem="${_base%.*}"
+            _ext=".${_base##*.}"
+            ;;
+          *)
+            _stem="$_base"
+            _ext=""
+            ;;
+        esac
+        _n=1
+        while [ -e "$MEDIA_ALBUM_DIR/${_stem} (${_n})${_ext}" ]; do
+          _n=$((_n + 1))
+        done
+        _dst="$MEDIA_ALBUM_DIR/${_stem} (${_n})${_ext}"
+      fi
+      if mv "$_p" "$_dst" 2>/dev/null; then
+        if [ -d "$_dst" ]; then
+          chmod 0775 "$_dst" 2>/dev/null || true
+        else
+          chmod 0664 "$_dst" 2>/dev/null || true
+        fi
+        printf '%s\n' "$_dst" >> "$_routed"
+      else
+        printf '%s\n' "$_p" >> "$_routed"
+      fi
+    else
+      printf '%s\n' "$_p" >> "$_routed"
+    fi
+  done < "$_rlist"
+  mv -f "$_routed" "$_rlist"
 }
 
 # Index received files in MediaStore and make the companion app their owner, so it
@@ -179,6 +302,8 @@ index_and_own() {
     [ -e "$_f" ] || continue
     _uri="$(printf '%s' "$_f" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g')"
     am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$_uri" </dev/null >/dev/null 2>&1 || true
+    _data="$(printf '%s' "$_f" | sed 's#^/sdcard/#/storage/emulated/0/#; s#^/data/media/0/#/storage/emulated/0/#')"
+    content call --uri content://media/external --method scan_file --arg "$_data" </dev/null >/dev/null 2>&1 || true
   done < "$_files_list"
   _try=0
   while [ "$_try" -lt 8 ]; do
@@ -268,6 +393,7 @@ check_rx_status() {
       rm -f "$PENDING_FILE"
       rx_begin "$_tok" "$_peer" "$_file"
       rx_total="$_total"
+      record_peer_name "$_peer"
       log "receive preparing from '$_peer' ($_file)"
       bcast_rx transfer -1 "" 0 "$_total"
       refresh_state
@@ -292,11 +418,13 @@ check_rx_status() {
     done)
       rm -f "$PENDING_FILE"
       [ "$rx_active" = "1" ] || rx_begin "$_tok" "$_peer" "$_file"
+      record_peer_name "$_peer"
       _list="$RUN_DIR/.own.$$.$NOW_SECS"
       received_paths > "$_list"
       if [ ! -s "$_list" ] && [ -f "$RUN_DIR/.rx_mark" ]; then
         find "$(resolve_download_dir)" -maxdepth 2 -type f -newer "$RUN_DIR/.rx_mark" ! -name '.owly-staging-*' 2>/dev/null > "$_list"
       fi
+      route_received_media "$_list"
       _paths="$(cat "$_list" 2>/dev/null)"
       _bytes=0
       while IFS= read -r _f; do
@@ -315,6 +443,7 @@ check_rx_status() {
       ( index_and_own "$_list" ) </dev/null >/dev/null 2>&1 &
       bcast_rx done 100 "" "$_bytes" "$_bytes" --es paths "$_paths"
       rx_active=0
+      check_turbo_watchdog 1
       refresh_state
       ;;
     failed)
@@ -323,6 +452,7 @@ check_rx_status() {
       [ "$rx_active" = "1" ] || rx_begin "$_tok" "$_peer" "$_file"
       bcast_rx failed -1 "$_detail" 0 0
       rx_active=0
+      check_turbo_watchdog 1
       refresh_state
       ;;
     withdrawn|declined|cancelled)
@@ -331,6 +461,7 @@ check_rx_status() {
       [ "$rx_active" = "1" ] || rx_begin "$_tok" "$_peer" "$_file"
       bcast_rx "$_stage" -1 "" 0 0
       rx_active=0
+      check_turbo_watchdog 1
       refresh_state
       ;;
     idle)
@@ -387,6 +518,29 @@ check_tx_status() {
   tx_last_bcast="$NOW_SECS"
   bcast -a "$APP.ACTION_SEND_PROGRESS" --es stage "$_stage" --es peer "$_peer" --es file "$_file" \
     --ei progress "$_pct" --es detail "$_detail" --el bytes "$_done" --el total "$_total"
+}
+
+check_turbo_watchdog() {
+  _tw_force="${1:-0}"
+  [ -f "$TURBO_STATE_FILE" ] || return 0
+  update_now_secs
+  REASON=""
+  OWNER_PID=0
+  STARTED_AT=0
+  # shellcheck disable=SC1090
+  . "$TURBO_STATE_FILE" 2>/dev/null || true
+  if [ "$REASON" = "send" ] && [ "${OWNER_PID:-0}" -gt 0 ] 2>/dev/null; then
+    if ! kill -0 "$OWNER_PID" 2>/dev/null; then
+      log "turbo watchdog: send owner pid=$OWNER_PID exited; restoring wlan0"
+      "$CTL" turbo-off >/dev/null 2>&1 || true
+    fi
+  elif [ "$REASON" = "receive" ] && [ "$rx_active" = "0" ]; then
+    _tw_elapsed=$((NOW_SECS - ${STARTED_AT:-0}))
+    if [ "$_tw_force" = "1" ] || [ "$_tw_elapsed" -ge 120 ]; then
+      log "turbo watchdog: receive finished/idle (${_tw_elapsed}s, force=$_tw_force); restoring wlan0"
+      "$CTL" turbo-off >/dev/null 2>&1 || true
+    fi
+  fi
 }
 
 # ── Idle auto-off ─────────────────────────────────────────────────────────────
@@ -451,8 +605,12 @@ while true; do
   check_tx_status
   if [ "$rx_active" = "1" ] || [ "$tx_active" = "1" ] ||
      [ -f "$RUN_DIR/standalone.pid" ] || [ -f "$RX_PID_FILE" ] ||
-     [ -f "$RUN_DIR/send.pid" ] || [ -f "$PENDING_FILE" ]; then
+     [ -f "$RUN_DIR/send.pid" ] || [ -f "$PENDING_FILE" ] ||
+     [ -f "$TURBO_STATE_FILE" ]; then
     idle_ticks=0
+    if [ $((tick % 8)) -eq 0 ]; then
+      check_turbo_watchdog 0
+    fi
     if [ $((tick % 10)) -eq 0 ]; then
       refresh_state
     fi

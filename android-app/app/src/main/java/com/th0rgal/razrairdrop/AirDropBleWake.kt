@@ -9,26 +9,73 @@ import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import java.security.SecureRandom
 
 /**
  * Broadcasts the standard Apple Continuity AirDrop BLE wake-up advertisement
- * (Apple Company ID 0x004C, Type 0x05, Length 0x12) so nearby iPhones/iPads/Macs
- * wake their AWDL radio and respond to mDNS _airdrop._tcp.local discovery.
+ * (Apple Company ID 0x004C, Type 0x05, Length 0x12, Version 0x03) so nearby
+ * iPhones/iPads/Macs wake their AWDL radio and respond to AirDrop discovery.
  */
 object AirDropBleWake {
     private const val TAG = "AirDropBleWake"
     private const val APPLE_COMPANY_ID = 0x004C
+    private const val SHARE_REFRESH_MS = 3_000L
+    private const val DISCOVERABLE_REFRESH_MS = 15_000L
+    private val rng = SecureRandom()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var refreshAppContext: Context? = null
+    private val refreshRunnable = object : Runnable {
+        override fun run() {
+            val ctx: Context
+            val isShare: Boolean
+            val intervalMs: Long
+            synchronized(lock) {
+                if (!shareActive && !discoverableActive) return
+                ctx = refreshAppContext ?: return
+                isShare = shareActive
+                intervalMs = if (isShare) SHARE_REFRESH_MS else DISCOVERABLE_REFRESH_MS
+                if (activeCallback != null) {
+                    stopLocked()
+                }
+                startLocked(ctx, lowPower = !isShare)
+            }
+            mainHandler.postDelayed(this, intervalMs)
+        }
+    }
 
-    // Standard Apple AirDrop BLE wake packet (type=0x05, len=0x12, version=0x01, zeroed contact hashes)
-    private val AIRDROP_WAKE_PAYLOAD = byteArrayOf(
-        0x05, 0x12,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x01,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00,
-    )
+    private fun scheduleRefreshLocked(appContext: Context) {
+        refreshAppContext = appContext
+        mainHandler.removeCallbacks(refreshRunnable)
+        when {
+            shareActive -> mainHandler.postDelayed(refreshRunnable, SHARE_REFRESH_MS)
+            discoverableActive -> mainHandler.postDelayed(refreshRunnable, DISCOVERABLE_REFRESH_MS)
+        }
+    }
+
+    private fun cancelRefreshLocked() {
+        mainHandler.removeCallbacks(refreshRunnable)
+        refreshAppContext = null
+    }
+
+    // Apple Continuity AirDrop BLE-5 advert layout (matches omdrop-owl proto/ble.rs):
+    // [0..1]=0x05,0x12  [2]=0x40  [3..5]=random 3-byte tag  [6..9]=0x00
+    // [10]=0x03 (VERSION_3)  [11..18]=contact hashes (0=Everyone)  [19]=0x00
+    private fun buildWakePayload(): ByteArray {
+        val tag = ByteArray(3)
+        rng.nextBytes(tag)
+        return byteArrayOf(
+            0x05, 0x12,
+            0x40, tag[0], tag[1], tag[2],
+            0x00, 0x00, 0x00, 0x00,
+            0x03,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00,
+        )
+    }
 
     private val lock = Any()
     private var advertiser: BluetoothLeAdvertiser? = null
@@ -49,7 +96,24 @@ object AirDropBleWake {
 
     fun setShareActive(context: Context, active: Boolean): Boolean = synchronized(lock) {
         shareActive = active
+        if (!active) cancelRefreshLocked()
         syncLocked(context.applicationContext)
+    }
+
+    /**
+     * Restart BLE wake advertising with a fresh random 3-byte tag (BLE-5) so nearby
+     * Apple devices immediately re-open port 8770 when ShareActivity opens, even if
+     * background AirDrop receive advertising was already running.
+     */
+    fun pulseShareWake(context: Context): Boolean = synchronized(lock) {
+        shareActive = true
+        val appContext = context.applicationContext
+        if (activeCallback != null) {
+            stopLocked()
+        }
+        val ok = startLocked(appContext, lowPower = false)
+        scheduleRefreshLocked(appContext)
+        ok
     }
 
     fun setDiscoverableActive(context: Context, active: Boolean): Boolean = synchronized(lock) {
@@ -72,20 +136,19 @@ object AirDropBleWake {
     fun stop() = synchronized(lock) {
         shareActive = false
         discoverableActive = false
+        cancelRefreshLocked()
         stopLocked()
     }
 
     private fun syncLocked(appContext: Context): Boolean = when {
-        shareActive -> {
-            AirDropWakeService.sync(appContext, active = true, lowPower = false)
-            startLocked(appContext, lowPower = false)
-        }
-        discoverableActive -> {
-            AirDropWakeService.sync(appContext, active = true, lowPower = true)
-            true
+        shareActive || discoverableActive -> {
+            val ok = startLocked(appContext, lowPower = !shareActive)
+            scheduleRefreshLocked(appContext)
+            ok
         }
         else -> {
-            AirDropWakeService.sync(appContext, active = false, lowPower = true)
+            cancelRefreshLocked()
+            stopLocked()
             false
         }
     }
@@ -140,7 +203,7 @@ object AirDropBleWake {
         val data = AdvertiseData.Builder()
             .setIncludeDeviceName(false)
             .setIncludeTxPowerLevel(false)
-            .addManufacturerData(APPLE_COMPANY_ID, AIRDROP_WAKE_PAYLOAD)
+            .addManufacturerData(APPLE_COMPANY_ID, buildWakePayload())
             .build()
 
         val modeLabel = if (lowPower) "balanced/medium" else "low-latency/high"

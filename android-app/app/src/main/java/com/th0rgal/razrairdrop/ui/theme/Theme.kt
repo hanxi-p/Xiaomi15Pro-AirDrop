@@ -31,43 +31,45 @@ data class OrbPalette(
     val isDark: Boolean,
 )
 
+// Apple iOS 18 Dark System Colors
 val DarkOrbPalette = OrbPalette(
-    bg = Color(0xFF141414),
-    surface = Color(0xFF181818),
-    surfaceHover = Color(0xFF1E1E1E),
-    border = Color(0xFF262626),
-    fgStrong = Color(0xFFF4F4F5),
+    bg = Color(0xFF000000),
+    surface = Color(0xFF1C1C1E),
+    surfaceHover = Color(0xFF2C2C2E),
+    border = Color(0xFF38383A),
+    fgStrong = Color(0xFFFFFFFF),
     fgMuted = Color(0xFF8E8E93),
     fgSubtle = Color(0xFF636366),
-    green = Color(0xFF199E70),
-    blue = Color(0xFF86AEE4),
-    amber = Color(0xFFC98500),
-    red = Color(0xFFE05D5D),
+    green = Color(0xFF30D158),
+    blue = Color(0xFF0A84FF),
+    amber = Color(0xFFFF9F0A),
+    red = Color(0xFFFF453A),
     isDark = true,
 )
 
+// Apple iOS 18 Light System Colors (systemGroupedBackground)
 val LightOrbPalette = OrbPalette(
-    bg = Color(0xFFF5F6F8),
+    bg = Color(0xFFF2F2F7),
     surface = Color(0xFFFFFFFF),
-    surfaceHover = Color(0xFFECEEF2),
-    border = Color(0xFFDCE0E6),
-    fgStrong = Color(0xFF111318),
-    fgMuted = Color(0xFF5A6070),
-    fgSubtle = Color(0xFF8890A0),
-    green = Color(0xFF10855B),
-    blue = Color(0xFF2D6FD1),
-    amber = Color(0xFFB37400),
-    red = Color(0xFFCC3B3B),
+    surfaceHover = Color(0xFFE5E5EA),
+    border = Color(0xFFC6C6C8),
+    fgStrong = Color(0xFF000000),
+    fgMuted = Color(0xFF8E8E93),
+    fgSubtle = Color(0xFFAEAEB2),
+    green = Color(0xFF34C759),
+    blue = Color(0xFF007AFF),
+    amber = Color(0xFFFF9500),
+    red = Color(0xFFFF3B30),
     isDark = false,
 )
 
-val LocalOrbPalette = staticCompositionLocalOf { DarkOrbPalette }
+val LocalOrbPalette = staticCompositionLocalOf { LightOrbPalette }
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DarkOrbPalette.fgStrong,
-    onPrimary = DarkOrbPalette.bg,
-    secondary = DarkOrbPalette.blue,
-    onSecondary = DarkOrbPalette.bg,
+    primary = DarkOrbPalette.blue,
+    onPrimary = Color.White,
+    secondary = DarkOrbPalette.green,
+    onSecondary = Color.White,
     background = DarkOrbPalette.bg,
     onBackground = DarkOrbPalette.fgStrong,
     surface = DarkOrbPalette.surface,
@@ -80,9 +82,9 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = LightOrbPalette.fgStrong,
+    primary = LightOrbPalette.blue,
     onPrimary = Color.White,
-    secondary = LightOrbPalette.blue,
+    secondary = LightOrbPalette.green,
     onSecondary = Color.White,
     background = LightOrbPalette.bg,
     onBackground = LightOrbPalette.fgStrong,
@@ -96,31 +98,58 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val AppTypography = Typography(
+    displaySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.6).sp,
+    ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 21.sp,
+        fontSize = 20.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.3).sp,
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 21.sp,
+        letterSpacing = (-0.2).sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
+        fontSize = 15.sp,
         lineHeight = 20.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.8.sp,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.1.sp,
     ),
 )
 

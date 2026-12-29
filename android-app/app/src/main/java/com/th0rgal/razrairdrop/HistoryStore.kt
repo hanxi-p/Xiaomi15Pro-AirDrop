@@ -53,10 +53,10 @@ object HistoryStore {
                     (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::fromJson) }
                 }
             }.getOrDefault(emptyList())
-            // Anything still "active" from a previous process is stale.
+            // Anything still "active" from a previous process (>3 min) is stale.
             _entries.value = list.map {
-                if (it.status == HistoryEntry.Status.ACTIVE && System.currentTimeMillis() - it.time > 30 * 60_000L)
-                    it.copy(status = HistoryEntry.Status.FAILED, detail = "Interrupted") else it
+                if (it.status == HistoryEntry.Status.ACTIVE && System.currentTimeMillis() - it.time > 3 * 60_000L)
+                    it.copy(status = HistoryEntry.Status.FAILED, detail = "已中断") else it
             }
         }
     }
@@ -111,6 +111,24 @@ object HistoryStore {
                 _entries.value = cur.toMutableList().also {
                     it[idx] = it[idx].copy(status = HistoryEntry.Status.CANCELLED, detail = "")
                 }
+                save(ctx)
+            }
+        }
+    }
+
+    fun failStaleIncoming(ctx: Context, maxAgeMs: Long = 15_000L) {
+        load(ctx)
+        val now = System.currentTimeMillis()
+        synchronized(lock) {
+            var changed = false
+            val updated = _entries.value.map {
+                if (it.incoming && it.status == HistoryEntry.Status.ACTIVE && now - it.time > maxAgeMs) {
+                    changed = true
+                    it.copy(status = HistoryEntry.Status.FAILED, detail = "已中断")
+                } else it
+            }
+            if (changed) {
+                _entries.value = updated
                 save(ctx)
             }
         }

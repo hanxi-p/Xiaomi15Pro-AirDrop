@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "RazrAirDrop"
 include(":app")
+include(":xposed-stub")

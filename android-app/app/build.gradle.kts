@@ -12,8 +12,8 @@ android {
         applicationId = "com.th0rgal.razrairdrop"
         minSdk = 31
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.9.0"
+        versionCode = 100
+        versionName = "1.0.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -52,6 +52,7 @@ android {
 }
 
 dependencies {
+    compileOnly(project(":xposed-stub"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")

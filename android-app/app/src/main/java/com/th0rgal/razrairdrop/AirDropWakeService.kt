@@ -49,26 +49,28 @@ class AirDropWakeService : Service() {
             return START_NOT_STICKY
         }
 
-        val lowPower = intent?.getBooleanExtra(EXTRA_LOW_POWER, true) ?: true
+        val lowPower = intent?.getBooleanExtra(EXTRA_LOW_POWER, false) ?: false
         AirDropBleWake.startInternal(applicationContext, lowPower)
         return START_STICKY
     }
 
     override fun onDestroy() {
-        AirDropBleWake.stopInternal()
         super.onDestroy()
     }
 
     private fun ensureChannel() {
         val nm = getSystemService(NotificationManager::class.java) ?: return
+        runCatching { nm.deleteNotificationChannel("airdrop_discoverable") }
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "AirDrop Discoverable",
-                NotificationManager.IMPORTANCE_LOW,
+                "隔空投送可被发现",
+                NotificationManager.IMPORTANCE_MIN,
             ).apply {
-                description = "Keeps Apple AirDrop BLE wake active while discoverable"
+                description = "保持蓝牙唤醒以便附近 Apple 设备发现本机"
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
             }
             nm.createNotificationChannel(ch)
         }
@@ -83,17 +85,19 @@ class AirDropWakeService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_qs_airdrop)
-            .setContentTitle("AirDrop Discoverable")
-            .setContentText("Nearby Apple devices can find and send files to Xiaomi 15")
+            .setContentTitle("隔空投送可被发现")
+            .setContentText("附近 Apple 设备可发现并发送到 Xiaomi 15 Pro")
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setSilent(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
             .build()
     }
 
     companion object {
         private const val TAG = "AirDropWakeService"
-        private const val CHANNEL_ID = "airdrop_discoverable"
+        private const val CHANNEL_ID = "airdrop_discoverable_v2"
         private const val NOTIF_ID = 4201
         private const val ACTION_STOP = "com.th0rgal.razrairdrop.WAKE_STOP"
         private const val EXTRA_LOW_POWER = "low_power"

@@ -44,6 +44,10 @@ enum class ReceiveMode(val wire: String, val label: String) {
     }
 }
 
+private val RAW_MAC_RE = Regex("^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$")
+private val UUID_RE = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+private val PEER_NAME_MODEL_RE = Regex("""^"?(.*?)"?\s*\(\s*"?(iPhone|iPad|Mac|MacBook|iMac|Apple Watch|Apple TV)"?\s*\)$""", RegexOption.IGNORE_CASE)
+
 data class AirDropPeer(
     val id: String,
     val name: String,
@@ -52,20 +56,52 @@ data class AirDropPeer(
     val discoveredViaAirDrop: Boolean = false,
     val kind: DeviceKind = DeviceKind.OTHER,
 ) {
-    /** Human name first; falls back to MAC then raw id — never leads with an address when a name is known. */
-    val displayTitle: String
-        get() = name.ifBlank { mac ?: id }
-
-    /** Subtitle line: RSSI + MAC/status in a subtle secondary position. */
-    val displaySubtitle: String
-        get() = buildString {
-            rssi?.let { append("${it} dBm") }
-            mac?.let {
-                if (isNotEmpty()) append("  ·  ")
-                append(it)
-            }
-            if (isEmpty() && !discoveredViaAirDrop) append("AWDL only")
+    private val isNoisyName: Boolean
+        get() {
+            val cleaned = name.trim()
+            return cleaned.isBlank() ||
+                RAW_MAC_RE.matches(cleaned) ||
+                UUID_RE.matches(cleaned) ||
+                cleaned.contains("/Discover failed", ignoreCase = true) ||
+                cleaned.contains("timed out", ignoreCase = true)
         }
+
+    /** True when the peer has a real human-readable name (not raw MAC / UUID / error). */
+    val hasResolvedName: Boolean
+        get() = !isNoisyName
+
+    /** Optional Apple model tag parsed from `"Name (iPhone)"` or inferred device kind. */
+    val modelTag: String
+        get() {
+            val m = PEER_NAME_MODEL_RE.find(name.trim())
+            if (m != null) return m.groupValues[2].trim()
+            return when (kind) {
+                DeviceKind.PHONE -> "iPhone"
+                DeviceKind.TABLET -> "iPad"
+                DeviceKind.LAPTOP -> "Mac"
+                DeviceKind.OTHER -> ""
+            }
+        }
+
+    /** Friendly human name; never shows raw MAC/UUID/error strings as primary title. */
+    val displayTitle: String
+        get() {
+            if (isNoisyName) {
+                return when (kind) {
+                    DeviceKind.PHONE -> "附近的 iPhone"
+                    DeviceKind.LAPTOP -> "附近的 Mac"
+                    DeviceKind.TABLET -> "附近的 iPad"
+                    DeviceKind.OTHER -> "附近的 Apple 设备"
+                }
+            }
+            val cleaned = name.trim()
+            return PEER_NAME_MODEL_RE.find(cleaned)?.groupValues?.get(1)?.trim()?.ifBlank { cleaned }
+                ?: cleaned.trim('"')
+        }
+
+    /** Subtitle line: clean model tag only (never expose raw dBm or proximity labels). */
+    val displaySubtitle: String
+        get() = modelTag
 }
 
 data class AirDropState(
@@ -80,7 +116,7 @@ data class AirDropState(
     val discoverable: Boolean = false,
     val mode: ReceiveMode = ReceiveMode.OFF,
     val preferredMode: ReceiveMode = ReceiveMode.ASK,
-    val deviceName: String = "Xiaomi 15",
+    val deviceName: String = "Xiaomi 15 Pro",
     val downloadDir: String = "/sdcard/Download/AirDrop",
     val channel: Int = 6,
     val freq: Int = 2437,
@@ -183,11 +219,37 @@ object AirDropController {
      * (bounded by [timeoutMs]), then collect whatever output has arrived and close the
      * pipes. This is what used to leave the UI stuck on "Updating Radio…".
      */
+    private val SU_CANDIDATES = listOf(
+        "su",
+        "/system/bin/su",
+        "/sbin/su",
+        "/debug_ramdisk/su",
+        "/data/adb/ksu/bin/su",
+        "/vendor/bin/su",
+        "/su/bin/su",
+    )
+
+    @Volatile private var workingSuPath: String? = null
+
     private suspend fun runRoot(command: String, timeoutMs: Long = 30_000L): ExecOutput = withContext(Dispatchers.IO) {
-        val proc = try {
-            ProcessBuilder("su", "-c", command).start()
-        } catch (e: Exception) {
-            return@withContext ExecOutput(-1, "", e.message ?: "Failed to invoke su")
+        val candidates = buildList {
+            workingSuPath?.let { add(it) }
+            SU_CANDIDATES.forEach { if (it !in this) add(it) }
+        }
+        var proc: Process? = null
+        var lastErr = "Failed to invoke su"
+        for (suBin in candidates) {
+            try {
+                proc = ProcessBuilder(suBin, "-c", command).start()
+                workingSuPath = suBin
+                break
+            } catch (e: Exception) {
+                lastErr = e.message ?: "Failed to invoke $suBin"
+            }
+        }
+        if (proc == null) {
+            workingSuPath = null
+            return@withContext ExecOutput(-1, "", lastErr)
         }
         runCatching { proc.outputStream.close() }
         val out = ByteArrayOutputStream()
@@ -210,19 +272,31 @@ object AirDropController {
         }
     }
 
+    suspend fun recheckRoot(): AirDropState {
+        workingSuPath = null
+        return getStatus()
+    }
+
     suspend fun getStatus(): AirDropState {
         val res = runCtl("status")
         return parseCommandState(res)
     }
 
-    suspend fun loadDriver(force: Boolean = false): AirDropState {
+    suspend fun loadDriver(force: Boolean = false, context: Context? = null): AirDropState {
         val arg = if (force) "load --force" else "load"
         val res = runCtl(arg, timeoutMs = 120_000L)
+        context?.let { requestTileSync(it) }
         return parseCommandState(res)
     }
 
     suspend fun unloadDriver(): AirDropState {
         val res = runCtl("unload", timeoutMs = 120_000L)
+        return parseCommandState(res)
+    }
+
+    suspend fun restoreStockDriver(context: Context? = null): AirDropState {
+        val res = runCtl("restore-stock", timeoutMs = 120_000L)
+        context?.let { requestTileSync(it) }
         return parseCommandState(res)
     }
 
@@ -296,6 +370,7 @@ object AirDropController {
                 val line = rawLines.optString(i).trim()
                 if (line.isBlank()) continue
                 if (noiseLinePrefix.containsMatchIn(line)) continue
+                if (line.contains("/Discover failed", ignoreCase = true) || line.contains("timed out", ignoreCase = true)) continue
 
                 val explicitMac = macRegex.find(line)?.groupValues?.get(1)?.lowercase()
                 val ipv6Match = ipv6LinkLocalRegex.find(line)?.groupValues?.get(1)
@@ -426,37 +501,45 @@ object AirDropController {
                 val ok = obj.optBoolean("ok", res.exitCode == 0)
                 val msg = obj.optString("output")
                     .ifBlank { obj.optString("error") }
-                    .ifBlank { if (ok) "Sent via AirDrop" else "Transfer failed (exit ${res.exitCode})" }
+                    .ifBlank { if (ok) "已通过隔空投送发送" else "发送失败（exit ${res.exitCode}）" }
                 return SendResult(ok, msg)
             }
         }
         val fallback = (res.stdout + "\n" + res.stderr).trim()
-            .ifBlank { if (res.exitCode == 0) "Sent via AirDrop" else "Transfer failed (exit ${res.exitCode})" }
+            .ifBlank { if (res.exitCode == 0) "已通过隔空投送发送" else "发送失败（exit ${res.exitCode}）" }
         return SendResult(res.exitCode == 0, fallback)
     }
 
     private fun parseCommandState(res: ExecOutput): AirDropState {
-        if (res.exitCode == -1) {
-            return (readCachedState(Long.MAX_VALUE) ?: AirDropState()).copy(
-                rootAvailable = false,
-                lastError = "Root access (su) required. Grant root in Magisk / KernelSU.",
-            )
+        val jsonLine = extractJsonLine(res.stdout)
+        if (jsonLine != null) {
+            return runCatching {
+                parseStateJson(jsonLine).copy(rootAvailable = true, moduleInstalled = true).also { storeState(it, jsonLine) }
+            }.getOrElse {
+                AirDropState(rootAvailable = true, lastError = "状态数据解析失败：${it.message}")
+            }
         }
         if (res.exitCode == 127 || res.stdout.contains("\"module_missing\":true")) {
             return AirDropState(
                 moduleInstalled = false,
                 rootAvailable = true,
-                lastError = "Flash xiaomi15-dada-airdrop-magisk zip in Magisk / KernelSU and reboot.",
+                lastError = "未检测到内核模块，请在 SukiSU / KernelSU / Magisk 中刷入模块并重启。",
             )
         }
-        val jsonLine = extractJsonLine(res.stdout)
-        if (jsonLine != null) {
-            return runCatching { parseStateJson(jsonLine).also { storeState(it, jsonLine) } }.getOrElse {
-                AirDropState(lastError = "Malformed status JSON: ${it.message}")
-            }
+        val combined = "${res.stderr} ${res.stdout}".lowercase()
+        if (res.exitCode == -1 ||
+            combined.contains("denied") ||
+            combined.contains("not allowed") ||
+            combined.contains("permission") ||
+            combined.contains("no su")
+        ) {
+            return (readCachedState(Long.MAX_VALUE) ?: AirDropState()).copy(
+                rootAvailable = false,
+                lastError = "未获得 Root 权限：请在 SukiSU / KernelSU / Magisk 管理器中为「隔空投送」授权后点「重新检测」",
+            )
         }
         return (readCachedState(Long.MAX_VALUE) ?: AirDropState()).copy(
-            lastError = res.stderr.ifBlank { res.stdout.ifBlank { "Command failed (exit ${res.exitCode})" } },
+            lastError = res.stderr.ifBlank { res.stdout.ifBlank { "命令执行失败（exit ${res.exitCode}）" } },
         )
     }
 
@@ -513,7 +596,7 @@ object AirDropController {
             discoverable = obj.optBoolean("discoverable", false),
             mode = ReceiveMode.fromWire(obj.optString("mode", "off")),
             preferredMode = ReceiveMode.fromWire(obj.optString("preferred_mode", "ask")),
-            deviceName = obj.optString("device_name", "Xiaomi 15"),
+            deviceName = obj.optString("device_name", "Xiaomi 15 Pro"),
             downloadDir = obj.optString("download_dir", "/sdcard/Download/AirDrop"),
             channel = obj.optInt("channel", 6),
             freq = obj.optInt("freq", 2437),

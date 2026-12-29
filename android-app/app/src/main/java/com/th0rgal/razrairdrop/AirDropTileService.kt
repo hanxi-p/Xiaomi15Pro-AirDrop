@@ -14,11 +14,15 @@ class AirDropTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        // Fast paint from the last known state, then verify live status
         AirDropController.attach(applicationContext)
-        AirDropController.readCachedState(Long.MAX_VALUE)?.let { applyState(it) }
+        val cached = AirDropController.readCachedState(Long.MAX_VALUE)
+        cached?.let { applyState(it) }
         scope.launch {
-            val state = AirDropController.getStatus()
+            val state = if (cached != null && !cached.rootAvailable) {
+                AirDropController.recheckRoot()
+            } else {
+                AirDropController.getStatus()
+            }
             applyState(state)
         }
     }
@@ -28,7 +32,7 @@ class AirDropTileService : TileService() {
         val tile = qsTile ?: return
         val turningOn = tile.state != Tile.STATE_ACTIVE
         tile.state = if (turningOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.subtitle = if (turningOn) "Starting…" else "Stopping…"
+        tile.subtitle = if (turningOn) "正在开启…" else "正在关闭…"
         tile.updateTile()
 
         scope.launch {
@@ -46,19 +50,27 @@ class AirDropTileService : TileService() {
         AirDropBleWake.setDiscoverableActive(applicationContext, state.discoverable)
         val tile = qsTile ?: return
         tile.label = getString(R.string.tile_label)
-        if (!state.moduleInstalled) {
-            tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = "Module missing"
-        } else if (state.discoverable) {
-            tile.state = Tile.STATE_ACTIVE
-            tile.subtitle = when {
-                state.peers.isNotEmpty() -> "${state.peers.size} nearby"
-                state.mode == ReceiveMode.AUTO -> "Auto-accept"
-                else -> "Discoverable"
+        when {
+            !state.rootAvailable -> {
+                tile.state = Tile.STATE_INACTIVE
+                tile.subtitle = "请先授权 Root"
             }
-        } else {
-            tile.state = Tile.STATE_INACTIVE
-            tile.subtitle = "Off"
+            !state.moduleInstalled -> {
+                tile.state = Tile.STATE_UNAVAILABLE
+                tile.subtitle = "未安装模块"
+            }
+            state.discoverable -> {
+                tile.state = Tile.STATE_ACTIVE
+                tile.subtitle = when {
+                    state.peers.isNotEmpty() -> "附近 ${state.peers.size} 台设备"
+                    state.freq > 3000 -> "已开启 · 5G 极速"
+                    else -> "已开启"
+                }
+            }
+            else -> {
+                tile.state = Tile.STATE_INACTIVE
+                tile.subtitle = "已关闭"
+            }
         }
         tile.updateTile()
     }
