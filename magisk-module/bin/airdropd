@@ -543,6 +543,38 @@ check_turbo_watchdog() {
   fi
 }
 
+check_owly_watchdog() {
+  [ -f "$TURBO_STATE_FILE" ] && return 0
+  [ -r /sys/module/qca_cld3_peach_v2/parameters/awdl_status ] || return 0
+  grep -q 'enabled=1' /sys/module/qca_cld3_peach_v2/parameters/awdl_status 2>/dev/null || return 0
+  _wm="$(receive_mode)"
+  case "$_wm" in
+    ask|auto) ;;
+    *) return 0 ;;
+  esac
+  _need_restart=0
+  if [ -f "$RUN_DIR/standalone.pid" ]; then
+    _sp="$(tr -cd '0-9' < "$RUN_DIR/standalone.pid" 2>/dev/null)"
+    if [ -z "$_sp" ] || ! kill -0 "$_sp" 2>/dev/null; then
+      _need_restart=1
+    fi
+  else
+    _need_restart=1
+  fi
+  if [ -f "$RX_PID_FILE" ]; then
+    _rp="$(tr -cd '0-9' < "$RX_PID_FILE" 2>/dev/null)"
+    if [ -z "$_rp" ] || ! kill -0 "$_rp" 2>/dev/null; then
+      _need_restart=1
+    fi
+  else
+    _need_restart=1
+  fi
+  if [ "$_need_restart" = "1" ]; then
+    log "watchdog: owly exited unexpectedly; auto-restarting mode=$_wm"
+    "$CTL" start "$_wm" >/dev/null 2>&1 || true
+  fi
+}
+
 # ── Idle auto-off ─────────────────────────────────────────────────────────────
 discoverable_since=0
 auto_off_rx_bytes=0
@@ -616,6 +648,9 @@ while true; do
     fi
     if [ $((tick % 5)) -eq 0 ]; then
       check_auto_off
+    fi
+    if [ $((tick % 40)) -eq 0 ]; then
+      check_owly_watchdog
     fi
     tick=$((tick + 1))
     sleep 0.25

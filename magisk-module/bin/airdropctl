@@ -118,8 +118,8 @@ DEVICE_NAME="Xiaomi 15 Pro"
 DOWNLOAD_DIR="/sdcard/Download/AirDrop"
 RECEIVE_MODE="off"
 PREFERRED_MODE="ask"
-AWDL_CHANNEL="6"
-AWDL_FREQ="2437"
+AWDL_CHANNEL="149"
+AWDL_FREQ="5745"
 AWDL_MAC="02:17:f2:60:00:02"
 AUTO_START="0"
 LOAD_AT_BOOT="0"
@@ -555,9 +555,15 @@ set_param() {
 apply_speed_profile() {
   is_driver_loaded || return 0
   set_param awdl_tx_capacity 256
-  set_param awdl_attempts 3
+  set_param awdl_attempts 4
   set_param awdl_raw_mgmt_tx 1
   set_param awdl_rx_filter_enable 1
+  # Keep experimental v8 NDI research toggles off in production for rock-solid discovery.
+  set_param awdl_dp_tx 0
+  set_param awdl_auto_peer 0
+  set_param awdl_peer_assoc 0
+  set_param awdl_ndi_raw_rx 0
+  set_param awdl_ndi_rx_bridge 0
   case "$SPEED_PROFILE" in
     compatible)
       set_param awdl_phy 0
@@ -712,7 +718,7 @@ auto_select_radio() {
   if [ -n "$_sys_name" ] && [ "$_sys_name" != "null" ]; then
     DEVICE_NAME="$_sys_name"
   fi
-  [ -z "$AWDL_CHANNEL" ] && AWDL_CHANNEL=6
+  [ -z "$AWDL_CHANNEL" ] && AWDL_CHANNEL=149
   SPEED_PROFILE="max"
 }
 
@@ -774,6 +780,21 @@ save_peer_name() {
   chmod 0644 "$PEER_NAMES_FILE" 2>/dev/null || true
 }
 
+restore_paused_wlan0() {
+  if [ -f "$RUN_DIR/wlan_paused" ] || [ -f "$TURBO_STATE_FILE" ]; then
+    rm -f "$RUN_DIR/wlan_paused" "$TURBO_STATE_FILE"
+    ip link set wlan0 up 2>/dev/null || true
+    _wi=0
+    while [ "$_wi" -lt 25 ]; do
+      if iw dev wlan0 link 2>/dev/null | grep -q 'Connected'; then
+        break
+      fi
+      sleep 0.2 2>/dev/null || sleep 1
+      _wi=$((_wi + 1))
+    done
+  fi
+}
+
 radio_up() {
   auto_select_radio
   normalize_channel
@@ -793,13 +814,17 @@ radio_up() {
   fi
 
   if ! is_awdl_enabled; then
-    echo "$AWDL_FREQ" > "$PARAMS/awdl_freq" || { set_error "Failed writing awdl_freq"; return 1; }
+    if [ "${AWDL_FREQ:-5745}" -ge 5000 ] && ip link show dev wlan0 2>/dev/null | grep -qE '[<,]UP[,>]'; then
+      touch "$RUN_DIR/wlan_paused" 2>/dev/null || true
+      ip link set wlan0 down 2>/dev/null || true
+    fi
+    echo "$AWDL_FREQ" > "$PARAMS/awdl_freq" || { restore_paused_wlan0; set_error "Failed writing awdl_freq"; return 1; }
     if [ "${AWDL_FREQ:-2437}" -gt 3000 ]; then
       set_param awdl_bw 80
     else
       set_param awdl_bw 20
     fi
-    echo "$AWDL_MAC" > "$PARAMS/awdl_mac" || { set_error "Failed writing awdl_mac"; return 1; }
+    echo "$AWDL_MAC" > "$PARAMS/awdl_mac" || { restore_paused_wlan0; set_error "Failed writing awdl_mac"; return 1; }
     # PHY / A-MSDU / queue tuning before awdl_enable=1.
     #
     # awdl_phy=3 (VHT) + awdl_mcs=7 + awdl_nss=1:
@@ -824,12 +849,12 @@ radio_up() {
     #   NETDEV_TX_BUSY too early.
     # Safe production tuning before awdl_enable=1 (keep default PHY/MTU=1450 for Apple/Broadcom interop).
     apply_speed_profile
-    echo 1 > "$PARAMS/awdl_enable" || { set_error "Failed writing awdl_enable=1 (check SELinux)"; return 1; }
+    echo 1 > "$PARAMS/awdl_enable" || { restore_paused_wlan0; set_error "Failed writing awdl_enable=1 (check SELinux)"; return 1; }
   fi
 
   apply_speed_profile
   ip link set awdlmon0 mtu 8192 2>/dev/null || true
-  ip link set awdlmon0 up || { set_error "Failed bringing awdlmon0 up"; return 1; }
+  ip link set awdlmon0 up || { echo 0 > "$PARAMS/awdl_enable" 2>/dev/null || true; restore_paused_wlan0; set_error "Failed bringing awdlmon0 up"; return 1; }
 
   for q in /sys/class/net/awdlmon0/queues/tx-*/xps_cpus; do
     [ -w "$q" ] && echo 0 > "$q" 2>/dev/null || true
@@ -847,7 +872,7 @@ radio_up() {
     chmod 0644 "$RUN_DIR/standalone.log" 2>/dev/null || true
     _sta_freq="$(iw dev wlan0 link 2>/dev/null | awk '/freq:/ {print int($2); exit}')"
     case "${_sta_freq:-0}" in ''|*[!0-9]*) _sta_freq=0 ;; esac
-    if [ "$_sta_freq" -ge 5000 ]; then
+    if [ "${AWDL_FREQ:-5745}" -ge 5000 ] || [ "$_sta_freq" -ge 5000 ]; then
       _hop_5g="false"
     else
       _hop_5g="true"
@@ -875,6 +900,8 @@ radio_up() {
       i=$((i + 1))
     done
     if [ ! -d /sys/class/net/awdl0 ]; then
+      echo 0 > "$PARAMS/awdl_enable" 2>/dev/null || true
+      restore_paused_wlan0
       set_error "owly standalone failed to bring up awdl0"
       return 1
     fi
@@ -970,6 +997,8 @@ cmd_stop() {
   if is_driver_loaded && is_awdl_enabled; then
     echo 0 > "$PARAMS/awdl_enable" 2>/dev/null || true
   fi
+  rm -f "$TURBO_STATE_FILE"
+  restore_paused_wlan0
   restore_net_stack
   rm -f "$PEERS_FILE"
   RECEIVE_MODE="off"
@@ -1248,6 +1277,8 @@ cmd_release_radio() {
     if is_driver_loaded && is_awdl_enabled; then
       echo 0 > "$PARAMS/awdl_enable" 2>/dev/null || true
     fi
+    rm -f "$TURBO_STATE_FILE"
+    restore_paused_wlan0
     restore_net_stack
     rm -f "$PEERS_FILE"
     if ! read_pid "$RUN_DIR/send.pid" >/dev/null && ! read_pid "$RUN_DIR/receive.pid" >/dev/null; then
