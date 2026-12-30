@@ -45,7 +45,11 @@ status() {
     printf '%s phase=%s %s\n' "$(cat /proc/uptime)" "$phase" "$*"
     # Manager display failures must not interrupt activation or recovery.
     if description=$(sed -n 's/^description=//p' "$MODDIR/module.prop"); then
-        timeout 5 /data/adb/ksud module config set --temp override.description "$description | $*" || true
+        if [ "$phase" = READY ]; then
+            timeout 5 /data/adb/ksud module config set --temp override.description "$description" || true
+        else
+            timeout 5 /data/adb/ksud module config set --temp override.description "$description | $*" || true
+        fi
     fi
 }
 # Pipe Android replies so system_server never inherits the private log FD.
