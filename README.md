@@ -41,8 +41,8 @@
    - `wonder_enable = 1`、`wonder_ready: true`、`provider_query_errno: 0`
    - `Service com.domestic.xoscomm.IDomesticXOsComm/default: found`
    - `phase=READY`，`wlan0` 正常上网 0% 丢包。
-5. **一键刷入包与 `SHA256SUMS.txt` 全量校验**
-   - 源码目录 [`miairdrop-haotian/`](miairdrop-haotian/) 仅保留纯文本脚本（不向 Git 提交闭源二进制固件）；完整一键刷入包与 `MiAirDrop.5GHz_1.1.0.apk` 请在 [Releases](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.0.0) 下载。
+5. **单包合一与 `SHA256SUMS.txt` 全量校验**
+   - 源码目录 [`miairdrop-haotian/`](miairdrop-haotian/) 仅保留纯文本脚本（不向 Git 提交闭源二进制固件）；`MiAirDrop.5GHz_1.1.0.apk` 已直接内置到 `v3.0.0.zip` 并在刷入时自动安装，下载单个 `.zip` 即可完成全部安装（见 [Releases](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.0.0)）。
 
 ---
 
@@ -55,12 +55,10 @@
 - **Root 管理器**：SukiSU Ultra / KernelSU（**无需 `preinit`**）
 
 ### 安装步骤
-1. 前往 [Release `v3.0.0`](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.0.0) 下载：
-   - **`v3.0.0.zip`**（KSU 模块一键刷入包，`9.9 MB`）
-   - **`MiAirDrop.5GHz_1.1.0.apk`**（可选，强烈推荐：5 GHz Wi-Fi 并发不断网 + 后台 10 分钟所有人可见）
+1. 前往 [Release `v3.0.0`](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.0.0) 下载 **`v3.0.0.zip`**（`9.7 MB`，已内置 `MiAirDrop.5GHz_1.1.0.apk`，无需单独下载 APK）。
 2. 打开 **SukiSU Ultra / KernelSU → 模块 → 从本地安装**，刷入 `v3.0.0.zip`。
-   - 脚本会自动校验 `SHA256SUMS.txt`、设置 SELinux 标签、授予小米互传 `NETWORK_FACTORY` 权限，并自动停用旧版 `xiaomi15-airdrop` 模块。
-3. 安装 `MiAirDrop.5GHz_1.1.0.apk`；打开 **Vector / LSPosed 管理器 → 模块 → 启用 `MiAirDrop 5GHz`** → 勾选作用域 **「小米互传 (`com.miui.mishare.connectivity`)」**。
+   - 脚本会自动校验 `SHA256SUMS.txt`、设置 SELinux 标签、授予小米互传 `NETWORK_FACTORY` 权限、**自动安装内置的 `MiAirDrop 5GHz` 插件**，并自动停用旧版 `xiaomi15-airdrop` 模块。
+3. 打开 **Vector / LSPosed 管理器 → 模块 → 启用 `MiAirDrop 5GHz`** → 勾选作用域 **「小米互传 (`com.miui.mishare.connectivity`)」**。
 4. **重启手机**，等待开机后约 20–30 秒完成自动初始化。
 
 ---
@@ -85,11 +83,10 @@
 ---
 
 ## 五、文件校验（`v3.0.0`）
-- `v3.0.0.zip`：`9,924,619 bytes`
-  - SHA-256：`d5395fb3715a9296b31b96a33143a5bdd3eac284020397524f5216b3cc0606c9`
-- `MiAirDrop.5GHz_1.1.0.apk`：`503,425 bytes`
-  - SHA-256：`4d15f26376b932fffbe29e642edcbf9647942c451285e0d044af5e46da0f89d8`
+- `v3.0.0.zip`：`10,158,199 bytes`（已内置 `apk/MiAirDrop.5GHz_1.1.0.apk`）
+  - SHA-256：`071078d40b0eff089f824f67a5457e9e626c21ff89f09c59e5ce4dc8a3ccede1`
 - 内置组件 SHA-256：
+  - `apk/MiAirDrop.5GHz_1.1.0.apk`：`4d15f26376b932fffbe29e642edcbf9647942c451285e0d044af5e46da0f89d8`
   - `firmware/71fc5c2eb2df048b/peach/amss20.bin`：`71fc5c2eb2df048b6c4b494564cfbef730db879a3d8b4426c31ad23b5d448860`
   - `kmod/qca_cld3_peach_v2.ko`：`a578b6f1484f1cb9cc819eda27aec9fb1222d40d5e2548aa52121a919c14af7e`
   - `kmod/wonder.ko`：`7b153bfec18f27ae180f9bd9d912d7ac4db06061755cedb287f688eec91d0b71`

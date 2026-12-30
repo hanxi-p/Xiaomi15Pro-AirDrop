@@ -40,6 +40,16 @@ chcon -R u:object_r:firmware_file:s0 "$FIRMWARE_PATH" 2>/dev/null || \
 /system/bin/pm grant "$PACKAGE" android.permission.NETWORK_FACTORY || \
   abort '无法授予小米互传 NETWORK_FACTORY 权限。'
 
+if [ -f "$MODPATH/apk/MiAirDrop.5GHz_1.1.0.apk" ]; then
+  ui_print "- 正在自动安装 MiAirDrop 5GHz 插件..."
+  cp "$MODPATH/apk/MiAirDrop.5GHz_1.1.0.apk" /data/local/tmp/miairdrop_5ghz.apk 2>/dev/null || true
+  chmod 0644 /data/local/tmp/miairdrop_5ghz.apk 2>/dev/null || true
+  /system/bin/pm install -r /data/local/tmp/miairdrop_5ghz.apk >/dev/null 2>&1 || \
+    /system/bin/pm install -r "$MODPATH/apk/MiAirDrop.5GHz_1.1.0.apk" >/dev/null 2>&1 || \
+    ui_print "  (提示: 自动安装 5GHz 插件失败，可重启后手动安装模块内的 apk/MiAirDrop.5GHz_1.1.0.apk)"
+  rm -f /data/local/tmp/miairdrop_5ghz.apk
+fi
+
 # Disable legacy Monitor-mode module if present to avoid conflicts
 if [ -d /data/adb/modules/xiaomi15-airdrop ]; then
   touch /data/adb/modules/xiaomi15-airdrop/disable
@@ -47,5 +57,6 @@ if [ -d /data/adb/modules/xiaomi15-airdrop ]; then
 fi
 
 ui_print "- 安装完成！请重启手机使 Wonder 极速栈生效。"
-ui_print "- 建议配合安装 MiAirDrop.5GHz_1.1.0.apk（LSPosed 勾选小米互传）"
-ui_print "  以开启 5 GHz Wi-Fi 并发与后台 10 分钟所有人可见。"
+ui_print "- 已内置并尝试自动安装 MiAirDrop 5GHz 插件："
+ui_print "  在 Vector / LSPosed 启用并勾选「小米互传」即可开启"
+ui_print "  5 GHz Wi-Fi 并发与后台 10 分钟所有人可见。"
