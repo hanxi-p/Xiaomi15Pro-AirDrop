@@ -1,0 +1,3 @@
+allow platform_app_36 default_android_service service_manager find
+allow platform_app default_android_service service_manager find
+allow kernel adb_data_file dir search

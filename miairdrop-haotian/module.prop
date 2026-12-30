@@ -1,0 +1,6 @@
+id=miairdrop
+name=小米 15 Pro 原生隔空投送 (Wonder 极速版)
+version=v3.0.0
+versionCode=300
+author=HXP (致谢 酷安@小白 RIDER / wxxsfxyzm / ColdLemonTea / Wilsonclick)
+description=面向 Xiaomi 15 Pro (haotian, HyperOS 4, 6.6.118, SukiSU Ultra) 的 Wonder + PASSTHRU 极速原生隔空投送：硬件 A-MPDU + 5 GHz 并发 + 原厂小米互传，免 KSU preinit，带单次防无限重启守卫。
