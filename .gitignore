@@ -15,3 +15,10 @@ build-out/
 work/
 magisk-module/*.apk
 android-app/.kotlin/
+lsposed/.gradle/
+lsposed/build/
+lsposed/app/build/
+lsposed/local.properties
+lsposed/keystore.properties
+*.apk
+*.jks

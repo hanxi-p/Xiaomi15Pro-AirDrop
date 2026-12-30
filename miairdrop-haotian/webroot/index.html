@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小米 15 Pro 隔空投送</title>
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --card: #ffffff;
+    --border: rgba(0, 0, 0, 0.08);
+    --text: #111111;
+    --sub: #555555;
+    --accent: #0a84ff;
+    --ok: #1d9a48;
+    --ok-bg: rgba(29, 154, 72, 0.12);
+    --warn: #b25e00;
+    --warn-bg: rgba(255, 159, 10, 0.16);
+    --err: #c92a2a;
+    --err-bg: rgba(201, 42, 42, 0.12);
+    --track: #d1d1d6;
+    --btn-bg: #f0f0f3;
+    --btn-text: #111111;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --card: #121212;
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #f5f5f5;
+      --sub: #a0a0a0;
+      --accent: #0a84ff;
+      --ok: #30d158;
+      --ok-bg: rgba(48, 209, 88, 0.16);
+      --warn: #ff9f0a;
+      --warn-bg: rgba(255, 159, 10, 0.16);
+      --err: #ff453a;
+      --err-bg: rgba(255, 69, 58, 0.16);
+      --track: #3a3a3c;
+      --btn-bg: #1e1e20;
+      --btn-text: #f5f5f5;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "PingFang SC", "HarmonyOS Sans SC", "MiSans", sans-serif;
+    line-height: 1.5;
+  }
+  main {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 20px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  h1 {
+    font-size: 21px;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .pill::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.err { background: var(--err-bg); color: var(--err); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sub);
+    margin: 0 0 12px;
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .switch-info { flex: 1; min-width: 0; }
+  .switch-label {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0;
+  }
+  .switch-desc {
+    font-size: 13px;
+    color: var(--sub);
+    margin: 6px 0 0;
+  }
+  .toggle {
+    position: relative;
+    flex-shrink: 0;
+    width: 52px;
+    height: 30px;
+    display: inline-block;
+  }
+  .toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--track);
+    transition: background 0.18s ease;
+    cursor: pointer;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease;
+  }
+  .toggle input:checked + .slider { background: var(--accent); }
+  .toggle input:checked + .slider::before { transform: translateX(22px); }
+  .toggle input:disabled + .slider { opacity: 0.5; cursor: default; }
+  .status-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .status-key { color: var(--sub); }
+  .status-val {
+    font-weight: 600;
+    color: var(--text);
+    text-align: right;
+  }
+  .status-val.ok { color: var(--ok); }
+  .status-val.warn { color: var(--warn); }
+  .status-val.err { color: var(--err); }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  button {
+    appearance: none;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 16px;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  button:active { transform: scale(0.99); opacity: 0.85; }
+  button.primary {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: transparent;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .toast {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    text-align: center;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    min-height: 20px;
+  }
+  .toast.show { opacity: 1; }
+  .toast.err { color: var(--err); border-color: var(--err-bg); }
+  .hint {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--sub);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>小米 15 Pro 隔空投送</h1>
+    <span id="overallPill" class="pill">检测中</span>
+  </header>
+
+  <section class="card">
+    <div class="card-title">所有人永久可见</div>
+    <div class="switch-row">
+      <div class="switch-info">
+        <p class="switch-label">关闭 10 分钟自动关闭</p>
+        <p class="switch-desc">开启后，小米互传的「所有人」选项不会在 10 分钟后自动退回仅同账号，手动关闭依然有效。</p>
+      </div>
+      <label class="toggle" aria-label="关闭 10 分钟自动关闭">
+        <input id="keepSwitch" type="checkbox" disabled>
+        <span class="slider"></span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">当前状态</div>
+    <div class="status-list">
+      <div class="status-row">
+        <span class="status-key">固件与驱动</span>
+        <span id="fwStatus" class="status-val">读取中…</span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">LSPosed 插件</span>
+        <span id="lspStatus" class="status-val">读取中…</span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">小米互传可见性</span>
+        <span id="mishareStatus" class="status-val">读取中…</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">快捷操作</div>
+    <div class="actions">
+      <button id="btnEveryone" class="primary" type="button">设为所有人可见</button>
+      <button id="btnRepair" type="button">修复并重启小米互传</button>
+      <button id="btnRefresh" type="button">刷新状态</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <p class="hint" id="envHint">请在 SukiSU Ultra / KernelSU 的模块 WebUI 中打开。</p>
+</main>
+<script>
+(() => {
+  const PKG = 'io.github.wxxsfxyzm.miairdrop.coex';
+  const MISHARE = 'com.miui.mishare.connectivity';
+  const SETTING = 'miairdrop_keep_everyone';
+
+  const overallPill = document.getElementById('overallPill');
+  const keepSwitch = document.getElementById('keepSwitch');
+  const fwStatus = document.getElementById('fwStatus');
+  const lspStatus = document.getElementById('lspStatus');
+  const mishareStatus = document.getElementById('mishareStatus');
+  const btnEveryone = document.getElementById('btnEveryone');
+  const btnRepair = document.getElementById('btnRepair');
+  const btnRefresh = document.getElementById('btnRefresh');
+  const toastEl = document.getElementById('toast');
+  const envHint = document.getElementById('envHint');
+
+  let cbSeq = 0;
+  let toastTimer = null;
+  let busy = false;
+
+  function hasKsu() {
+    return typeof window.ksu !== 'undefined' && typeof window.ksu.exec === 'function';
+  }
+
+  function exec(cmd) {
+    return new Promise((resolve) => {
+      if (!hasKsu()) {
+        resolve({ errno: -1, stdout: '', stderr: 'ksu bridge unavailable' });
+        return;
+      }
+      const cbName = '__miairdrop_cb_' + (++cbSeq) + '_' + Date.now();
+      window[cbName] = (errno, stdout, stderr) => {
+        delete window[cbName];
+        resolve({
+          errno: Number(errno),
+          stdout: (stdout || '').toString(),
+          stderr: (stderr || '').toString()
+        });
+      };
+      try {
+        window.ksu.exec(cmd, '{}', cbName);
+      } catch (e) {
+        delete window[cbName];
+        resolve({ errno: -1, stdout: '', stderr: String(e) });
+      }
+    });
+  }
+
+  function toast(msg, isErr) {
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show' + (isErr ? ' err' : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, 2800);
+  }
+
+  function setVal(el, text, cls) {
+    el.textContent = text;
+    el.className = 'status-val' + (cls ? ' ' + cls : '');
+  }
+
+  function parseKv(text) {
+    const out = {};
+    for (const line of text.split(/\r?\n/)) {
+      const idx = line.indexOf('=');
+      if (idx > 0) out[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+    }
+    return out;
+  }
+
+  async function refresh() {
+    if (!hasKsu()) {
+      overallPill.textContent = '未连接';
+      overallPill.className = 'pill err';
+      setVal(fwStatus, '无 Root 桥接', 'err');
+      setVal(lspStatus, '无法读取', 'err');
+      setVal(mishareStatus, '无法读取', 'err');
+      envHint.style.display = 'block';
+      keepSwitch.disabled = true;
+      btnEveryone.disabled = true;
+      btnRepair.disabled = true;
+      return;
+    }
+    envHint.style.display = 'none';
+
+    const script = [
+      'printf "keep=%s\\n" "$(settings get global ' + SETTING + ' 2>/dev/null)"',
+      'printf "ms_en=%s\\n" "$(settings get system mishare_enabled 2>/dev/null)"',
+      'printf "ms_st=%s\\n" "$(settings get system mishare_switch_status 2>/dev/null)"',
+      'printf "wonder=%s\\n" "$(cat /proc/sys/net/wonder/wonder_enable 2>/dev/null)"',
+      'printf "boot=%s\\n" "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"',
+      'printf "committed=%s\\n" "$(cat /data/adb/modules/miairdrop/state/committed 2>/dev/null)"',
+      'printf "xos=%s\\n" "$(/system/bin/service check com.domestic.xoscomm.IDomesticXOsComm/default 2>/dev/null)"',
+      'if [ -x /data/adb/lspd/cli ]; then',
+      '  mod_line=$(/data/adb/lspd/cli modules ls 2>/dev/null | grep "' + PKG + '" | head -n 1)',
+      '  scope_line=$(/data/adb/lspd/cli scope ls ' + PKG + ' 2>/dev/null | grep "' + MISHARE + '" | head -n 1)',
+      '  printf "lsp_cli=1\\n"',
+      '  printf "lsp_mod=%s\\n" "$mod_line"',
+      '  printf "lsp_scope=%s\\n" "$scope_line"',
+      'else',
+      '  printf "lsp_cli=0\\n"',
+      'fi'
+    ].join('\n');
+
+    const res = await exec(script);
+    if (res.errno !== 0 && !res.stdout) {
+      overallPill.textContent = '读取失败';
+      overallPill.className = 'pill err';
+      toast('读取状态失败：' + (res.stderr || res.errno), true);
+      return;
+    }
+
+    const kv = parseKv(res.stdout);
+    const keepOn = kv.keep === '1';
+    keepSwitch.checked = keepOn;
+    keepSwitch.disabled = busy;
+    btnEveryone.disabled = busy;
+    btnRepair.disabled = busy;
+
+    const fwOk = kv.wonder === '1' && kv.xos && kv.xos.includes(': found');
+    if (fwOk) {
+      setVal(fwStatus, '已就绪 (200c002e)', 'ok');
+    } else if (kv.committed && kv.boot && kv.committed === kv.boot) {
+      setVal(fwStatus, '固件已加载，服务未就绪', 'warn');
+    } else {
+      setVal(fwStatus, '未就绪', 'err');
+    }
+
+    let lspOk = false;
+    if (kv.lsp_cli !== '1') {
+      setVal(lspStatus, '未检测到 Vector/LSPosed CLI', 'warn');
+    } else if (!kv.lsp_mod) {
+      setVal(lspStatus, '插件未安装', 'err');
+    } else if (!/\benabled\b/.test(kv.lsp_mod)) {
+      setVal(lspStatus, '未启用', 'warn');
+    } else if (!kv.lsp_scope) {
+      setVal(lspStatus, '已启用，未勾选小米互传', 'warn');
+    } else {
+      lspOk = true;
+      setVal(lspStatus, '已启用并生效', 'ok');
+    }
+
+    const msEn = kv.ms_en === '1';
+    const msSt = kv.ms_st;
+    if (!msEn || msSt === '0' || msSt === 'null' || !msSt) {
+      setVal(mishareStatus, '已关闭', 'warn');
+    } else if (msSt === '2') {
+      setVal(mishareStatus, keepOn ? '所有人可见（永久）' : '所有人可见（10 分钟）', 'ok');
+    } else if (msSt === '1') {
+      setVal(mishareStatus, '仅同账号', 'warn');
+    } else {
+      setVal(mishareStatus, '状态 ' + msSt, 'warn');
+    }
+
+    if (fwOk && lspOk) {
+      overallPill.textContent = '已就绪';
+      overallPill.className = 'pill ok';
+    } else if (fwOk || lspOk) {
+      overallPill.textContent = '需检查';
+      overallPill.className = 'pill';
+    } else {
+      overallPill.textContent = '未就绪';
+      overallPill.className = 'pill err';
+    }
+  }
+
+  function setBusy(v) {
+    busy = v;
+    keepSwitch.disabled = v;
+    btnEveryone.disabled = v;
+    btnRepair.disabled = v;
+    btnRefresh.disabled = v;
+  }
+
+  keepSwitch.addEventListener('change', async () => {
+    const target = keepSwitch.checked ? '1' : '0';
+    setBusy(true);
+    const res = await exec('settings put global ' + SETTING + ' ' + target);
+    setBusy(false);
+    if (res.errno === 0) {
+      toast(target === '1' ? '已关闭 10 分钟自动关闭' : '已恢复默认 10 分钟自动关闭');
+      if (target === '1') {
+        await exec('settings get system mishare_switch_status').then(async (r) => {
+          if (r.stdout.trim() === '2') {
+            await exec('settings put system mishare_switch_status 1; sleep 0.3; settings put system mishare_switch_status 2');
+          }
+        });
+      }
+    } else {
+      keepSwitch.checked = !keepSwitch.checked;
+      toast('设置失败：' + (res.stderr || res.errno), true);
+    }
+    await refresh();
+  });
+
+  btnEveryone.addEventListener('click', async () => {
+    setBusy(true);
+    const res = await exec(
+      'settings put system mishare_enabled 1; ' +
+      'settings put system mishare_switch_status 1; sleep 0.3; ' +
+      'settings put system mishare_switch_status 2'
+    );
+    setBusy(false);
+    if (res.errno === 0) {
+      toast('已设为所有人可见');
+    } else {
+      toast('切换失败：' + (res.stderr || res.errno), true);
+    }
+    await refresh();
+  });
+
+  btnRepair.addEventListener('click', async () => {
+    setBusy(true);
+    const res = await exec([
+      'if [ -x /data/adb/lspd/cli ]; then',
+      '  /data/adb/lspd/cli modules enable ' + PKG + ' >/dev/null 2>&1 || true',
+      '  /data/adb/lspd/cli scope set ' + PKG + ' ' + MISHARE + '/0 >/dev/null 2>&1 || true',
+      'fi',
+      'am force-stop ' + MISHARE,
+      'sleep 1.5',
+      'settings put system mishare_enabled 1',
+      'settings put system mishare_switch_status 1',
+      'sleep 0.3',
+      'settings put system mishare_switch_status 2'
+    ].join('\n'));
+    setBusy(false);
+    if (res.errno === 0) {
+      toast('已修复插件作用域并重启小米互传');
+    } else {
+      toast('修复失败：' + (res.stderr || res.errno), true);
+    }
+    await refresh();
+  });
+
+  btnRefresh.addEventListener('click', async () => {
+    await refresh();
+    toast('已刷新状态');
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

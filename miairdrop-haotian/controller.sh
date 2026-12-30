@@ -333,8 +333,16 @@ while :; do
 done
 rm "$STATE/preferences"
 sync
+ensure_lsposed_scope() {
+    if [ -x /data/adb/lspd/cli ] && /system/bin/pm path io.github.wxxsfxyzm.miairdrop.coex >/dev/null 2>&1; then
+        /data/adb/lspd/cli modules enable io.github.wxxsfxyzm.miairdrop.coex >/dev/null 2>&1 || true
+        /data/adb/lspd/cli scope set io.github.wxxsfxyzm.miairdrop.coex "$PACKAGE/0" >/dev/null 2>&1 || true
+        printf 'lsposed_scope_synced=1\n'
+    fi
+}
 phase=READY
 activation_complete=true
+ensure_lsposed_scope || true
 status '已就绪：使用小米原厂「与 Apple 设备互传」。'
 # Block in wait, rather than polling or respawning a possibly quarantined stack.
 # During Android shutdown init owns process teardown; no WLAN unload is attempted.

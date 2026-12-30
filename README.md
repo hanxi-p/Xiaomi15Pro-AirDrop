@@ -2,8 +2,8 @@
 
 面向 **小米 15 Pro (`haotian`)** · **HyperOS 4 (`OS4.0.100.1.XEQCNXM`)** · **内核 `6.6.118`** · **SukiSU Ultra / KernelSU** 的原生 Apple AirDrop（Wonder + PASSTHRU）一键刷入模块。
 
-> **当前主力版本：`v3.0.0`（Wonder 极速原厂互传版）**  
-> 直接接入小米原厂 **「小米互传 → 与 Apple 设备互传」**，启用硬件 **TX A-MPDU + 4K RX 缓冲 + 硬件 Block-Ack + 5 GHz Wi-Fi 并发不断网**，彻底告别早期 Monitor 注入路线（`v2.1.0`）的 1–3 MB/s 慢速瓶颈。
+> **当前主力版本：`v3.1.0`（Wonder 极速原厂互传版 + WebUI 永久所有人开关）**  
+> 直接接入小米原厂 **「小米互传 → 与 Apple 设备互传」**，启用硬件 **TX A-MPDU + 4K RX 缓冲 + 硬件 Block-Ack + 5 GHz Wi-Fi 并发不断网**，新增 **模块 WebUI「关闭 10 分钟自动关闭」开关** 与 **自动启用/勾选 Vector 作用域**。
 
 ---
 
@@ -42,7 +42,11 @@
    - `Service com.domestic.xoscomm.IDomesticXOsComm/default: found`
    - `phase=READY`，`wlan0` 正常上网 0% 丢包。
 5. **单包合一与 `SHA256SUMS.txt` 全量校验**
-   - 源码目录 [`miairdrop-haotian/`](miairdrop-haotian/) 仅保留纯文本脚本（不向 Git 提交闭源二进制固件）；`MiAirDrop.5GHz_1.1.0.apk` 已直接内置到 `v3.0.0.zip` 并在刷入时自动安装，下载单个 `.zip` 即可完成全部安装（见 [Releases](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.0.0)）。
+   - 源码目录 [`miairdrop-haotian/`](miairdrop-haotian/) 仅保留纯文本脚本与 WebUI（不向 Git 提交闭源二进制固件）；[`lsposed/`](lsposed/) 为增强版 `MiAirDrop 5GHz v1.2.0` 源码。`MiAirDrop.5GHz_1.2.0.apk` 已直接内置到 `v3.1.0.zip` 并在刷入时自动安装与配置作用域（见 [Releases](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.1.0)）。
+6. **`v3.1.0` 新增：WebUI「关闭 10 分钟自动关闭」与自动启用作用域**
+   - 新增 **SukiSU Ultra / KernelSU 模块 WebUI**（[`miairdrop-haotian/webroot/index.html`](miairdrop-haotian/webroot/index.html)），支持 OLED 纯黑深色与高对比浅色主题，提供 **「关闭 10 分钟自动关闭」** 开关、状态检查与一键修复重启小米互传；
+   - 增强版 **`MiAirDrop 5GHz v1.2.0`**：通过 DexKit 动态定位小米互传 `AutoClose` 类（`stopAdvertAllDelay` / `stopAdvertAll`），当开关开启时仅拦截 10 分钟自动退回，**手动关闭依然生效**；
+   - 模块刷入 (`customize.sh`) 与启动就绪 (`controller.sh`) 时若检测到 `/data/adb/lspd/cli`，自动启用 `io.github.wxxsfxyzm.miairdrop.coex` 并设置作用域 `com.miui.mishare.connectivity/0`。
 
 ---
 
@@ -55,11 +59,11 @@
 - **Root 管理器**：SukiSU Ultra / KernelSU（**无需 `preinit`**）
 
 ### 安装步骤
-1. 前往 [Release `v3.0.0`](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.0.0) 下载 **`v3.0.0.zip`**（`9.7 MB`，已内置 `MiAirDrop.5GHz_1.1.0.apk`，无需单独下载 APK）。
-2. 打开 **SukiSU Ultra / KernelSU → 模块 → 从本地安装**，刷入 `v3.0.0.zip`。
-   - 脚本会自动校验 `SHA256SUMS.txt`、设置 SELinux 标签、授予小米互传 `NETWORK_FACTORY` 权限、**自动安装内置的 `MiAirDrop 5GHz` 插件**，并自动停用旧版 `xiaomi15-airdrop` 模块。
-3. 打开 **Vector / LSPosed 管理器 → 模块 → 启用 `MiAirDrop 5GHz`** → 勾选作用域 **「小米互传 (`com.miui.mishare.connectivity`)」**。
-4. **重启手机**，等待开机后约 20–30 秒完成自动初始化。
+1. 前往 [Release `v3.1.0`](https://github.com/hanxi-p/Xiaomi15Pro-AirDrop/releases/tag/v3.1.0) 下载 **`v3.1.0.zip`**（`9.7 MB`，已内置 `MiAirDrop.5GHz_1.2.0.apk` 与模块 WebUI）。
+2. 打开 **SukiSU Ultra / KernelSU → 模块 → 从本地安装**，刷入 `v3.1.0.zip`。
+   - 脚本会自动校验 `SHA256SUMS.txt`、设置 SELinux 标签、授予小米互传 `NETWORK_FACTORY` 权限、**自动安装内置的 `MiAirDrop 5GHz v1.2.0` 插件**（若旧版签名不同会自动替换）、自动通过 Vector CLI 启用并勾选小米互传作用域，并自动停用旧版 `xiaomi15-airdrop` 模块。
+3. **重启手机**，等待开机后约 20–30 秒完成自动初始化。
+4. （可选）在 **SukiSU Ultra / KernelSU → 模块 → 小米 15 Pro 原生隔空投送 → 打开（WebUI）**，即可随时切换 **「关闭 10 分钟自动关闭」** 或查看状态、一键修复。
 
 ---
 
@@ -82,11 +86,11 @@
 
 ---
 
-## 五、文件校验（`v3.0.0`）
-- `v3.0.0.zip`：`10,158,194 bytes`（已内置 `apk/MiAirDrop.5GHz_1.1.0.apk`）
-  - SHA-256：`ce168f1a83bde16e218333e8d8e9c0ef41e031ede61032be7afdc28158c7382c`
+## 五、文件校验（`v3.1.0`）
+- `v3.1.0.zip`：`10,158,630 bytes`（已内置 `apk/MiAirDrop.5GHz_1.2.0.apk` 与 `webroot/index.html`）
+  - SHA-256：`0f3acf3d421653f2f64f148ff7fe1470e1571a6e76456906e3e012be615a5c6f`
 - 内置组件 SHA-256：
-  - `apk/MiAirDrop.5GHz_1.1.0.apk`：`4d15f26376b932fffbe29e642edcbf9647942c451285e0d044af5e46da0f89d8`
+  - `apk/MiAirDrop.5GHz_1.2.0.apk`：`f5ab4b9448dbd2253a408f2b25bdc34231f72fdb6eb36ac43c0ba1794bb1c3a4`
   - `firmware/71fc5c2eb2df048b/peach/amss20.bin`：`71fc5c2eb2df048b6c4b494564cfbef730db879a3d8b4426c31ad23b5d448860`
   - `kmod/qca_cld3_peach_v2.ko`：`a578b6f1484f1cb9cc819eda27aec9fb1222d40d5e2548aa52121a919c14af7e`
   - `kmod/wonder.ko`：`7b153bfec18f27ae180f9bd9d912d7ac4db06061755cedb287f688eec91d0b71`
