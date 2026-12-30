@@ -83,8 +83,8 @@
 ---
 
 ## 五、文件校验（`v3.0.0`）
-- `v3.0.0.zip`：`10,158,199 bytes`（已内置 `apk/MiAirDrop.5GHz_1.1.0.apk`）
-  - SHA-256：`071078d40b0eff089f824f67a5457e9e626c21ff89f09c59e5ce4dc8a3ccede1`
+- `v3.0.0.zip`：`10,158,186 bytes`（已内置 `apk/MiAirDrop.5GHz_1.1.0.apk`）
+  - SHA-256：`d3923836a23c42de5a6daab232c36445ec5a491d8fbfd93c5e0ec4da9e6b94d6`
 - 内置组件 SHA-256：
   - `apk/MiAirDrop.5GHz_1.1.0.apk`：`4d15f26376b932fffbe29e642edcbf9647942c451285e0d044af5e46da0f89d8`
   - `firmware/71fc5c2eb2df048b/peach/amss20.bin`：`71fc5c2eb2df048b6c4b494564cfbef730db879a3d8b4426c31ad23b5d448860`
